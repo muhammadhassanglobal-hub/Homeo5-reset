@@ -1035,6 +1035,7 @@
               <button id="inv-add-btn" class="btn btn-blue" type="button">+ Add New Variant</button>
               <button id="inv-delete-selected-btn" class="btn btn-danger btn-sm hidden" type="button">Delete Selected (0)</button>
               <button id="inv-clear-all-btn" class="btn btn-danger btn-sm" type="button">Clear All Stock</button>
+              <button id="inv-restore-deleted-btn" class="btn btn-primary btn-sm hidden" type="button">Restore Deleted Stock (0)</button>
             </div>
           </div>
 
@@ -2570,6 +2571,13 @@
         }
         tbody.querySelectorAll(".inv-row-chk").forEach((chk) => chk.addEventListener("change", updateBulkBtn));
         updateBulkBtn();
+
+        const restoreBtn = $("inv-restore-deleted-btn");
+        if (restoreBtn) {
+          const archivedCount = DB.products.filter((p) => !p.is_active).length;
+          restoreBtn.textContent = `Restore Deleted Stock (${archivedCount})`;
+          restoreBtn.classList.toggle("hidden", archivedCount === 0);
+        }
       }
 
       if ($("inv-delete-selected-btn")) {
@@ -2621,6 +2629,32 @@
             renderPosGrid();
             refreshAlerts();
             showToast(`Cleared all ${activeCount} medicines from stock!`);
+          });
+        });
+      }
+
+      if ($("inv-restore-deleted-btn")) {
+        $("inv-restore-deleted-btn").addEventListener("click", () => {
+          const archivedCount = DB.products.filter((p) => !p.is_active).length;
+          if (!archivedCount) { showToast("No deleted stock found to restore.", true); return; }
+          openModal(`
+            <div class="modal-header"><h3>Restore Deleted Stock (${archivedCount} items)</h3><button class="btn btn-ghost btn-sm" data-close-modal type="button">✕</button></div>
+            <p style="font-size:13.5px;color:var(--text-muted);margin:10px 0 16px;">Good news! Your <strong>${archivedCount}</strong> cleared/deleted medicine(s) are still safely stored in memory. Restore them all back into your active inventory now?</p>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>
+              <button type="button" class="btn btn-primary" id="confirm-restore-deleted-btn">Yes, Restore All ${archivedCount}</button>
+            </div>
+          `, "modal-sm");
+          $("confirm-restore-deleted-btn").addEventListener("click", () => {
+            DB.products.forEach((p) => { p.is_active = true; });
+            addAudit("RESTORE_DELETED_STOCK", `Restored ${archivedCount} archived stock variants`);
+            persistDB();
+            closeModal();
+            populatePosFilters();
+            renderInventoryTable();
+            renderPosGrid();
+            refreshAlerts();
+            showToast(`Restored all ${archivedCount} medicines back into stock!`);
           });
         });
       }
